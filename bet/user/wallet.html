@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wallet - ViralBet</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <nav class="navbar">
+            <div class="logo">ViralBet</div>
+            <div class="nav-links">
+                <span id="navUsername" style="margin-right: 15px;"></span>
+                <a href="#" onclick="logout()">Logout</a>
+            </div>
+        </nav>
+
+        <div class="dashboard-grid">
+            <div class="sidebar">
+                <a href="dashboard.html">Dashboard</a>
+                <a href="market.html">Market</a>
+                <a href="wallet.html" class="active">Wallet</a>
+                <a href="referrals.html">Referrals</a>
+            </div>
+
+            <div class="main-content">
+                <h2 style="margin-top:0;">Wallet</h2>
+                
+                <div class="card" style="margin-bottom: 20px; text-align:center;">
+                    <div style="color: var(--text-muted); font-size: 14px; margin-bottom: 5px;">Total Balance</div>
+                    <div style="font-size: 36px; font-weight: 700; color: #fff;"><span id="valBalance">0.00</span> <span style="font-size:20px;color:var(--primary);">USDT</span></div>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <!-- Deposit Form -->
+                    <div class="card">
+                        <h3>Deposit USDT (TRC20)</h3>
+                        <p style="color:var(--text-muted); font-size:14px;">Send USDT to the address below and submit the transaction hash (TXID).</p>
+                        
+                        <div style="background:rgba(15,23,42,0.8); padding:10px; border-radius:5px; margin-bottom:15px; font-family:monospace; text-align:center; color:var(--success);">
+                            TDepoSitAddressExample123456789
+                        </div>
+                        
+                        <div id="msgDep" class="hidden"></div>
+                        
+                        <form id="depositForm">
+                            <div class="form-group">
+                                <label>Amount (USDT)</label>
+                                <input type="number" id="depAmount" min="1" step="0.01" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Transaction Hash (TXID)</label>
+                                <input type="text" id="depTxid" required>
+                            </div>
+                            <button type="submit" class="btn btn-success" style="width:100%;">Submit Deposit</button>
+                        </form>
+                    </div>
+                    
+                    <!-- Withdraw Form -->
+                    <div class="card">
+                        <h3>Withdraw USDT</h3>
+                        <p style="color:var(--text-muted); font-size:14px;">Withdraw your winnings to your USDT (TRC20) wallet.</p>
+                        
+                        <div id="msgWit" class="hidden"></div>
+                        
+                        <form id="withdrawForm">
+                            <div class="form-group">
+                                <label>Amount (USDT)</label>
+                                <input type="number" id="witAmount" min="1" step="0.01" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Your Wallet Address</label>
+                                <input type="text" id="witAddress" required>
+                            </div>
+                            <button type="submit" class="btn btn-danger" style="width:100%;">Request Withdrawal</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/js/main.js"></script>
+    <script>
+        async function loadWallet() {
+            const user = await requireAuth();
+            document.getElementById('navUsername').textContent = user.username;
+            
+            const res = await apiCall('user/profile.php');
+            if (res.success) {
+                document.getElementById('valBalance').textContent = parseFloat(res.user.balance).toFixed(2);
+            }
+        }
+
+        document.getElementById('depositForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('button');
+            btn.disabled = true;
+            btn.textContent = 'Submitting...';
+            
+            const res = await apiCall('wallet/deposit.php', 'POST', {
+                amount: document.getElementById('depAmount').value,
+                txid: document.getElementById('depTxid').value
+            });
+            
+            if (res.success) {
+                showMessage('msgDep', res.message, 'success');
+                e.target.reset();
+            } else {
+                showMessage('msgDep', res.message, 'error');
+            }
+            btn.disabled = false;
+            btn.textContent = 'Submit Deposit';
+        });
+
+        document.getElementById('withdrawForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('button');
+            btn.disabled = true;
+            btn.textContent = 'Processing...';
+            
+            const res = await apiCall('wallet/withdraw.php', 'POST', {
+                amount: document.getElementById('witAmount').value,
+                wallet_address: document.getElementById('witAddress').value
+            });
+            
+            if (res.success) {
+                showMessage('msgWit', res.message, 'success');
+                e.target.reset();
+                loadWallet(); // refresh balance
+            } else {
+                showMessage('msgWit', res.message, 'error');
+            }
+            btn.disabled = false;
+            btn.textContent = 'Request Withdrawal';
+        });
+
+        loadWallet();
+    </script>
+</body>
+</html>

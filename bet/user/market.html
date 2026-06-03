@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Market - ViralBet</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <nav class="navbar">
+            <div class="logo">ViralBet</div>
+            <div class="nav-links">
+                <span id="navUsername" style="margin-right: 15px;"></span>
+                <a href="#" onclick="logout()">Logout</a>
+            </div>
+        </nav>
+
+        <div class="dashboard-grid">
+            <div class="sidebar">
+                <a href="dashboard.html">Dashboard</a>
+                <a href="market.html" class="active">Market</a>
+                <a href="wallet.html">Wallet</a>
+                <a href="referrals.html">Referrals</a>
+            </div>
+
+            <div class="main-content">
+                <h2 style="margin-top:0;">Prediction Market</h2>
+                
+                <div id="topicsList" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px;">
+                    <!-- Topics will be loaded here via JS -->
+                    <div style="color:var(--text-muted);">Loading topics...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/js/main.js"></script>
+    <script>
+        async function loadMarket() {
+            const user = await requireAuth();
+            document.getElementById('navUsername').textContent = user.username;
+            
+            const res = await apiCall('market/topics.php');
+            if (res.success) {
+                const list = document.getElementById('topicsList');
+                list.innerHTML = '';
+                
+                if (res.topics.length === 0) {
+                    list.innerHTML = '<div style="color:var(--text-muted);">No active topics at the moment.</div>';
+                    return;
+                }
+                
+                res.topics.forEach(topic => {
+                    const totalPool = parseFloat(topic.yes_pool) + parseFloat(topic.no_pool);
+                    const yesPct = totalPool > 0 ? (topic.yes_pool / totalPool * 100).toFixed(0) : 50;
+                    const noPct = totalPool > 0 ? (topic.no_pool / totalPool * 100).toFixed(0) : 50;
+                    
+                    let badge = '';
+                    if(topic.status === 'open') badge = '<span style="background:var(--success); color:#fff; padding:3px 8px; border-radius:12px; font-size:12px;">OPEN</span>';
+                    else if(topic.status === 'closed') badge = '<span style="background:var(--danger); color:#fff; padding:3px 8px; border-radius:12px; font-size:12px;">CLOSED</span>';
+                    else badge = '<span style="background:#64748b; color:#fff; padding:3px 8px; border-radius:12px; font-size:12px;">FINISHED</span>';
+                    
+                    list.innerHTML += `
+                        <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+                            <div>
+                                <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+                                    ${badge}
+                                    <span style="color:var(--text-muted); font-size:12px;">Closes: ${new Date(topic.close_time).toLocaleDateString()}</span>
+                                </div>
+                                <h3 style="margin:0 0 10px 0; font-size:18px;">${topic.title}</h3>
+                                <p style="color:var(--text-muted); font-size:14px; margin-bottom:15px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${topic.description || ''}</p>
+                            </div>
+                            
+                            <div>
+                                <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:5px;">
+                                    <span style="color:var(--success)">YES (${yesPct}%)</span>
+                                    <span style="color:var(--danger)">NO (${noPct}%)</span>
+                                </div>
+                                <div style="width:100%; height:8px; background:var(--danger); border-radius:4px; overflow:hidden; display:flex; margin-bottom:15px;">
+                                    <div style="width:${yesPct}%; height:100%; background:var(--success);"></div>
+                                </div>
+                                
+                                <div style="display:flex; justify-content:space-between; align-items:center;">
+                                    <div style="font-size:14px;">Pool: <b>${totalPool.toFixed(2)} USDT</b></div>
+                                    <a href="topic.html?id=${topic.id}" class="btn" style="padding: 8px 16px; font-size:14px;">View Topic</a>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+        }
+
+        loadMarket();
+    </script>
+</body>
+</html>

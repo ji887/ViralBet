@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Topic - ViralBet</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <nav class="navbar">
+            <div class="logo">ViralBet</div>
+            <div class="nav-links">
+                <span id="navUsername" style="margin-right: 15px;"></span>
+                <a href="#" onclick="logout()">Logout</a>
+            </div>
+        </nav>
+
+        <div class="dashboard-grid">
+            <div class="sidebar">
+                <a href="dashboard.html">Dashboard</a>
+                <a href="market.html" class="active">Market</a>
+                <a href="wallet.html">Wallet</a>
+                <a href="referrals.html">Referrals</a>
+            </div>
+
+            <div class="main-content">
+                <a href="market.html" style="display:inline-block; margin-bottom:20px; color:var(--text-muted);">&larr; Back to Market</a>
+                
+                <div class="card" id="topicDetails" style="display:none;">
+                    <h2 id="tTitle" style="margin-top:0;"></h2>
+                    <p id="tDesc" style="color:var(--text-muted); line-height:1.6;"></p>
+                    
+                    <div style="background:rgba(15,23,42,0.5); padding:15px; border-radius:8px; margin:20px 0; display:flex; justify-content:space-around; text-align:center;">
+                        <div>
+                            <div style="color:var(--text-muted); font-size:14px; margin-bottom:5px;">Total Pool</div>
+                            <div style="font-size:20px; font-weight:bold;" id="tPool">0.00 USDT</div>
+                        </div>
+                        <div>
+                            <div style="color:var(--text-muted); font-size:14px; margin-bottom:5px;">Close Time</div>
+                            <div style="font-size:20px; font-weight:bold;" id="tClose"></div>
+                        </div>
+                        <div>
+                            <div style="color:var(--text-muted); font-size:14px; margin-bottom:5px;">Status</div>
+                            <div style="font-size:20px; font-weight:bold;" id="tStatus"></div>
+                        </div>
+                    </div>
+                    
+                    <div id="betSection">
+                        <h3 style="text-align:center;">Place Your Bet</h3>
+                        
+                        <div id="msgBox" class="hidden"></div>
+                        
+                        <form id="betForm">
+                            <input type="hidden" id="topicId">
+                            
+                            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-bottom:20px;">
+                                <label style="cursor:pointer;">
+                                    <input type="radio" name="choice" value="YES" required style="display:none;">
+                                    <div class="card choice-btn" id="btnYES" style="text-align:center; border: 2px solid transparent; transition:0.3s;">
+                                        <div style="font-size:24px; font-weight:bold; color:var(--success);">YES</div>
+                                        <div style="font-size:14px; color:var(--text-muted); margin-top:5px;" id="lblYesPct">0%</div>
+                                    </div>
+                                </label>
+                                <label style="cursor:pointer;">
+                                    <input type="radio" name="choice" value="NO" required style="display:none;">
+                                    <div class="card choice-btn" id="btnNO" style="text-align:center; border: 2px solid transparent; transition:0.3s;">
+                                        <div style="font-size:24px; font-weight:bold; color:var(--danger);">NO</div>
+                                        <div style="font-size:14px; color:var(--text-muted); margin-top:5px;" id="lblNoPct">0%</div>
+                                    </div>
+                                </label>
+                            </div>
+                            
+                            <style>
+                                input[type="radio"]:checked + .choice-btn#btnYES { border-color: var(--success); background: rgba(34, 197, 94, 0.1); }
+                                input[type="radio"]:checked + .choice-btn#btnNO { border-color: var(--danger); background: rgba(239, 68, 68, 0.1); }
+                            </style>
+                            
+                            <div class="form-group">
+                                <label>Bet Amount (USDT)</label>
+                                <input type="number" id="betAmount" min="1" step="0.01" required placeholder="Enter amount...">
+                            </div>
+                            
+                            <div style="display:flex; justify-content:space-between; margin-bottom:15px; color:var(--text-muted);">
+                                <span>Estimated Potential Profit:</span>
+                                <span style="color:#fff; font-weight:bold;" id="estProfit">0.00 USDT</span>
+                            </div>
+                            
+                            <button type="submit" class="btn" style="width:100%;">Confirm Bet</button>
+                        </form>
+                    </div>
+                </div>
+                <div id="loading" style="color:var(--text-muted);">Loading...</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/js/main.js"></script>
+    <script>
+        let currentTopic = null;
+
+        async function loadTopic() {
+            const user = await requireAuth();
+            document.getElementById('navUsername').textContent = user.username;
+            
+            const urlParams = new URLSearchParams(window.location.search);
+            const topicId = urlParams.get('id');
+            if(!topicId) {
+                window.location.href = 'market.html';
+                return;
+            }
+            
+            // Reusing topics API, filtering in JS for simplicity (in prod, use specific endpoint)
+            const res = await apiCall('market/topics.php');
+            if (res.success) {
+                currentTopic = res.topics.find(t => t.id == topicId);
+                
+                if(!currentTopic) {
+                    document.getElementById('loading').textContent = 'Topic not found.';
+                    return;
+                }
+                
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('topicDetails').style.display = 'block';
+                
+                document.getElementById('tTitle').textContent = currentTopic.title;
+                document.getElementById('tDesc').textContent = currentTopic.description || '';
+                
+                const totalPool = parseFloat(currentTopic.yes_pool) + parseFloat(currentTopic.no_pool);
+                document.getElementById('tPool').textContent = totalPool.toFixed(2) + ' USDT';
+                
+                document.getElementById('tClose').textContent = new Date(currentTopic.close_time).toLocaleDateString();
+                document.getElementById('tStatus').textContent = currentTopic.status.toUpperCase();
+                
+                const yesPct = totalPool > 0 ? (currentTopic.yes_pool / totalPool * 100).toFixed(0) : 50;
+                const noPct = totalPool > 0 ? (currentTopic.no_pool / totalPool * 100).toFixed(0) : 50;
+                document.getElementById('lblYesPct').textContent = yesPct + '% Pool';
+                document.getElementById('lblNoPct').textContent = noPct + '% Pool';
+                
+                if (currentTopic.status !== 'open') {
+                    document.getElementById('betSection').innerHTML = `<div class="alert alert-error text-center">Betting is closed for this topic.</div>`;
+                }
+            }
+        }
+
+        document.getElementById('betAmount')?.addEventListener('input', (e) => {
+            const amount = parseFloat(e.target.value) || 0;
+            // Simple display estimation: assuming average ~1.9x (actual server calculation is authoritative)
+            const est = amount * 1.9;
+            document.getElementById('estProfit').textContent = est.toFixed(2) + ' USDT';
+        });
+
+        document.getElementById('betForm')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('button');
+            btn.textContent = 'Processing...';
+            btn.disabled = true;
+
+            const choice = document.querySelector('input[name="choice"]:checked').value;
+            const amount = document.getElementById('betAmount').value;
+
+            const res = await apiCall('market/place_bet.php', 'POST', {
+                topic_id: currentTopic.id,
+                choice: choice,
+                amount: amount
+            });
+
+            if (res.success) {
+                showMessage('msgBox', `Bet placed! Estimated profit: ${res.potential_profit.toFixed(2)} USDT`, 'success');
+                setTimeout(() => window.location.reload(), 2000);
+            } else {
+                showMessage('msgBox', res.message, 'error');
+                btn.textContent = 'Confirm Bet';
+                btn.disabled = false;
+            }
+        });
+
+        loadTopic();
+    </script>
+</body>
+</html>
